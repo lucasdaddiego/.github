@@ -35,7 +35,7 @@ jobs:
 | `account-id` | `""` | Cloudflare account id, usually `${{ vars.CLOUDFLARE_ACCOUNT_ID }}`. Leave empty when the repo stores it as a secret and pass the `CLOUDFLARE_ACCOUNT_ID` secret instead (`secrets` is not available in `with`). One of the two is required. |
 | `node-version` | `26` | Node.js version for setup-node. |
 | `working-directory` | `.` | Directory the install, build, check, wrangler and post-deploy commands run in. |
-| `install` | `npm ci` | Install command. `""` skips it. setup-node caches `~/.npm` only when a `package-lock.json` exists there and the install runs. |
+| `install` | `npm ci` | Install command. `""` skips it. No npm cache: the job holds the Cloudflare token. |
 | `build` | `""` | Build command, run after the install. |
 | `check` | `""` | Shell command run after the build, e.g. `node scripts/check-dist.mjs`. |
 | `artifact` | `""` | Name of an artifact an earlier caller job uploaded (`actions/upload-artifact`). Downloaded before the deploy. |

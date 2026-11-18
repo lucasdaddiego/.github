@@ -19,6 +19,8 @@
 # The run steps execute in `working-directory` with bash (-e, -o pipefail). The
 # `install`, `build`, `check` and `post-deploy` inputs are shell commands, so a
 # caller can chain them (`a && b`) or pass a block scalar, one command per line.
+# Each one reaches its step as an environment variable and bash evaluates it
+# there (`eval`): the text of an input is never pasted into the script itself.
 #
 # Actions are pinned to commit SHAs (the tag in the comment is what Dependabot
 # bumps in this repo). Callers reference this file by branch (`@main`): it is my
@@ -116,39 +118,30 @@ jobs:
             exit 1
           fi
 
-      # setup-node caches ~/.npm only when there is a lockfile to key it on and
-      # an install step that will use it.
-      - name: Lockfile present?
-        id: lockfile
-        env:
-          INSTALL: ${{ inputs.install }}
-        run: |
-          if [ -n "$INSTALL" ] && [ -f package-lock.json ]; then
-            echo "cache=npm" >> "$GITHUB_OUTPUT"
-            echo "path=$(realpath --relative-to="$GITHUB_WORKSPACE" package-lock.json)" >> "$GITHUB_OUTPUT"
-          else
-            echo "cache=" >> "$GITHUB_OUTPUT"
-            echo "path=" >> "$GITHUB_OUTPUT"
-          fi
-
+      # No npm cache: this job holds the Cloudflare token, so it must not restore
+      # state that another run saved. An install downloads its packages again.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ inputs.node-version }}
           package-manager-cache: false
-          cache: ${{ steps.lockfile.outputs.cache }}
-          cache-dependency-path: ${{ steps.lockfile.outputs.path }}
 
       - name: Install
         if: inputs.install != ''
-        run: ${{ inputs.install }}
+        env:
+          INPUT_INSTALL: ${{ inputs.install }}
+        run: eval "$INPUT_INSTALL"
 
       - name: Build
         if: inputs.build != ''
-        run: ${{ inputs.build }}
+        env:
+          INPUT_BUILD: ${{ inputs.build }}
+        run: eval "$INPUT_BUILD"
 
       - name: Check the build
         if: inputs.check != ''
-        run: ${{ inputs.check }}
+        env:
+          INPUT_CHECK: ${{ inputs.check }}
+        run: eval "$INPUT_CHECK"
 
       - name: Download the build artifact
         if: inputs.artifact != ''
@@ -169,7 +162,9 @@ jobs:
 
       - name: Post-deploy check
         if: inputs.post-deploy != ''
-        run: ${{ inputs.post-deploy }}
+        env:
+          INPUT_POST_DEPLOY: ${{ inputs.post-deploy }}
+        run: eval "$INPUT_POST_DEPLOY"
 
       - name: Deployment URL -> summary
         if: steps.deploy.outputs.deployment-url != ''
